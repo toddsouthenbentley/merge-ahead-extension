@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#24292f"/>
+  <!-- Pull-request glyph, mirrored so the green branch stays visible beside the toolbar badge. -->
+  <g transform="translate(-4 -6) scale(1.04) translate(128 0) scale(-1 1)" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#fff">
+      <circle cx="34" cy="36" r="11"/>
+      <circle cx="34" cy="92" r="11"/>
+      <line x1="34" y1="47" x2="34" y2="81"/>
+    </g>
+    <g stroke="#3fb950">
+      <path d="M94 81 V58 Q94 36 72 36 H62"/>
+      <path d="M73 25 L62 36 L73 47"/>
+      <circle cx="94" cy="92" r="11"/>
+    </g>
+  </g>
+</svg>

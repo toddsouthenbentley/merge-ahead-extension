@@ -4,12 +4,14 @@ A Chrome extension listing open pull requests in `iTwin/studio` and `iTwin/studi
 
 - **Review requested**: your review is requested. Sorted by when each PR was marked ready for review, oldest first. PRs that were never drafts use their creation time.
 - **Awaiting my reply**: unresolved review threads you commented on, where someone else has the last word. There's one link per thread.
-- **Other involved**: open PRs that involve you and aren't in the sections above, most recently updated first.
+- **Participating**: other people's open PRs that you've commented on, been mentioned in or been assigned to, and that aren't in the sections above, most recently updated first.
 - **My open PRs**: your own open, non-draft PRs, most recently updated first.
 
 The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻.
 
 Clicking a PR switches to a tab already open on that PR (any page of it), or opens a new tab. Thread links move the existing PR tab to the comment. ⌘-click and middle-click keep the browser's normal behaviour.
+
+New tabs opened this way go into a tab group named after the PR's section (a PR that's both review-requested and awaiting your reply goes in **Awaiting my reply**). New groups start collapsed, and opening or switching to a PR from the extension keeps a collapsed group collapsed. If you change a group's colour in Chrome, it's remembered for that section the next time its group is created. Tabs already open on a PR aren't moved. After each refresh, a tab the extension opened is closed if its PR is no longer on the dashboard (merged, closed, or no longer needing you). It's only closed if it's still on that PR and still in one of these groups. Tabs you've navigated elsewhere, moved out of the groups, or are currently looking at are left alone. The extension forgets which tabs it opened when Chrome quits, so tabs restored after a restart aren't closed automatically.
 
 **A−** / **A+** change the text size (11–28px, default 16px), and **A** resets it to the default. The setting is saved and shared by the popup and side panel.
 

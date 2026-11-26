@@ -4,15 +4,25 @@
   "version": "0.1.0",
   "description": "Pull requests waiting on you: review requests, threads awaiting your reply, PRs you're involved in, and your own open PRs.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "alarms", "tabs", "sidePanel"],
+  "permissions": ["storage", "alarms", "tabs", "tabGroups", "sidePanel"],
   "host_permissions": ["https://api.github.com/*"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
     "default_title": "PR Dashboard",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "side_panel": {
     "default_path": "panel.html"

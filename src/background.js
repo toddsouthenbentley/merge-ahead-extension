@@ -1,6 +1,7 @@
 // @ts-check
 import { REFRESH_MINUTES } from "./config.js";
 import { fetchDashboard, fetchViewerLogin, GitHubError } from "./github.js";
+import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
 
 /**
  * Everything lives in chrome.storage.session: it is held in memory, cleared when the browser
@@ -31,6 +32,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) {
     void refresh();
   }
+});
+
+chrome.tabGroups.onUpdated.addListener((group) => {
+  rememberGroupColor(group).catch((error) => console.warn("Couldn't save the group colour", error));
 });
 
 chrome.runtime.onMessage.addListener((/** @type {Message} */ message, sender, sendResponse) => {
@@ -67,7 +72,8 @@ async function handleMessage(message) {
       return { ok: true };
     }
     case "clearToken":
-      await session.clear();
+      // Not session.clear(): that would also forget which tabs were opened from the dashboard.
+      await session.remove(["token", "login", "dashboard", "error", "loading"]);
       await updateBadge({});
       return { ok: true };
   }
@@ -119,6 +125,9 @@ async function doRefresh() {
   }
   await session.set({ ...update, loading: false });
   await updateBadge(/** @type {SessionState} */ (await session.get(["token", "dashboard", "error"])));
+  if (update.dashboard) {
+    await closeStaleTabs(update.dashboard).catch((error) => console.warn("Couldn't close stale PR tabs", error));
+  }
 }
 
 /** @param {SessionState} state */
@@ -132,7 +141,7 @@ async function updateBadge({ token, dashboard, error }) {
     const title = [
       `${dashboard.reviewRequested.length} review requested`,
       `${dashboard.awaitingReply.length} awaiting your reply`,
-      `${dashboard.involved.length} other involved`,
+      `${dashboard.involved.length} participating`,
       `${dashboard.mine.length} of your open PRs`,
     ].join("\n");
     await setBadge(waiting ? String(waiting) : "", "#0969da", `PR Dashboard\n${title}`);

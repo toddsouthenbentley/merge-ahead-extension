@@ -1,11 +1,15 @@
 // @ts-check
+import { groupTab, isPrTab, keepGroupCollapsed, SECTIONS } from "./tabs.js";
 
 /**
  * @typedef {import("./background.js").SessionState} SessionState
  * @typedef {import("./background.js").Message} Message
  * @typedef {import("./background.js").MessageResponse} MessageResponse
  * @typedef {import("./github.js").PullRequest} PullRequest
+ * @typedef {import("./tabs.js").SectionKey} SectionKey
  */
+
+const SECTION_TITLES = Object.fromEntries(SECTIONS.map(({ key, title }) => [key, title]));
 
 const isPopup = document.body.dataset.view === "popup";
 const app = /** @type {HTMLElement} */ (document.getElementById("app"));
@@ -93,24 +97,28 @@ function ago(iso) {
 }
 
 /**
- * Focuses a tab already showing the PR (any of its pages), otherwise opens a new tab.
- * Comment links navigate the existing tab to the comment.
+ * Focuses a tab already showing the PR (any of its pages), otherwise opens a new tab in the
+ * tab group for the PR's dashboard section. Comment links navigate the existing tab to the comment.
  * @param {string} url
  * @param {string} prUrl
  */
 async function openLink(url, prUrl) {
-  const pr = prUrl.toLowerCase();
   const tabs = await chrome.tabs.query({ url: "https://github.com/*" });
-  const existing = tabs.find((tab) => {
-    const tabUrl = tab.url?.toLowerCase() ?? "";
-    return tabUrl === pr || ["/", "?", "#"].some((separator) => tabUrl.startsWith(pr + separator));
-  });
+  const existing = tabs.find((tab) => isPrTab(tab.url ?? "", prUrl));
   if (existing?.id === undefined) {
-    await chrome.tabs.create({ url });
+    const tab = await chrome.tabs.create({ url });
+    const { dashboard } = /** @type {SessionState} */ (await chrome.storage.session.get("dashboard"));
+    if (dashboard) {
+      // The tab is already open; failing to group it shouldn't stop the popup closing.
+      await groupTab(tab, prUrl, dashboard).catch((error) => console.warn("Couldn't group the tab", error));
+    }
     return;
   }
-  await chrome.tabs.update(existing.id, url === prUrl ? { active: true } : { active: true, url });
-  await chrome.windows.update(existing.windowId, { focused: true });
+  const tabId = existing.id;
+  await keepGroupCollapsed(existing.groupId, async () => {
+    await chrome.tabs.update(tabId, url === prUrl ? { active: true } : { active: true, url });
+    await chrome.windows.update(existing.windowId, { focused: true });
+  });
 }
 
 /**
@@ -138,11 +146,12 @@ function prItem(pr, when, extra = null) {
 }
 
 /**
- * @param {string} title
+ * @param {SectionKey} key
  * @param {string} description
  * @param {HTMLElement[]} items
  */
-function section(title, description, items) {
+function section(key, description, items) {
+  const title = SECTION_TITLES[key];
   return el(
     "details",
     { open: true, className: "section" },
@@ -160,12 +169,12 @@ function dashboardView({ dashboard }) {
     "div",
     {},
     section(
-      "Review requested",
+      "reviewRequested",
       "Oldest ready-for-review first",
       dashboard.reviewRequested.map((pr) => prItem(pr, `ready ${ago(pr.readyAt)}`)),
     ),
     section(
-      "Awaiting my reply",
+      "awaitingReply",
       "Unresolved threads you commented on where someone else has the last word",
       dashboard.awaitingReply.map((pr) =>
         prItem(
@@ -187,12 +196,12 @@ function dashboardView({ dashboard }) {
       ),
     ),
     section(
-      "Other involved",
-      "Open PRs that involve you and aren't listed above, most recently updated first",
+      "involved",
+      "Others' PRs you've commented on, been mentioned in or assigned to, and that aren't listed above, most recently updated first",
       dashboard.involved.map((pr) => prItem(pr, `updated ${ago(pr.updatedAt)}`)),
     ),
     section(
-      "My open PRs",
+      "mine",
       "Your open, non-draft PRs, most recently updated first",
       dashboard.mine.map((pr) => prItem(pr, `updated ${ago(pr.updatedAt)}`)),
     ),
