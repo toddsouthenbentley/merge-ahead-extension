@@ -183,10 +183,3 @@ a:hover .title,
   border: 1px solid var(--border);
   border-radius: 0.4rem;
 }
-
-code {
-  font-size: 0.9em;
-  background: var(--chip);
-  padding: 0 0.2em;
-  border-radius: 0.3em;
-}

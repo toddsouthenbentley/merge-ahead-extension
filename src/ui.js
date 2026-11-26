@@ -213,15 +213,7 @@ function tokenForm() {
     { className: "token-form" },
     el("label", {}, "GitHub token", el("div", { className: "row" }, input, button)),
     tokenFormError ? el("p", { className: "error" }, tokenFormError) : null,
-    el(
-      "p",
-      { className: "hint" },
-      "Held in memory only, and cleared when Chrome quits. Copy it with ",
-      el("code", {}, "gh auth token | pbcopy"),
-      ", paste it here, then clear the clipboard with ",
-      el("code", {}, "pbcopy < /dev/null"),
-      ".",
-    ),
+    el("p", { className: "hint" }, "Held in memory only, and cleared when Chrome quits."),
   );
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
