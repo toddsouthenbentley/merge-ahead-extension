@@ -1,3 +1,5 @@
+<img src="src/icons/icon.svg" alt="Merge Ahead icon: a yellow merge road sign" width="96" />
+
 # Merge Ahead
 
 A Chrome extension listing open pull requests that need you, in the repositories you choose:

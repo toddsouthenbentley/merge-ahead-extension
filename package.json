@@ -1,5 +1,5 @@
 {
-  "name": "pr-dashboard-extension",
+  "name": "merge-ahead-extension",
   "private": true,
   "type": "module",
   "scripts": {
