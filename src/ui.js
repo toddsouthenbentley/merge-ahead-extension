@@ -191,6 +191,11 @@ function dashboardView({ dashboard }) {
       "Open PRs that involve you and aren't listed above, most recently updated first",
       dashboard.involved.map((pr) => prItem(pr, `updated ${ago(pr.updatedAt)}`)),
     ),
+    section(
+      "My open PRs",
+      "Your open, non-draft PRs, most recently updated first",
+      dashboard.mine.map((pr) => prItem(pr, `updated ${ago(pr.updatedAt)}`)),
+    ),
   );
 }
 

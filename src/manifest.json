@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PR Dashboard",
   "version": "0.1.0",
-  "description": "Pull requests waiting on you: review requests, threads awaiting your reply, and PRs you're involved in.",
+  "description": "Pull requests waiting on you: review requests, threads awaiting your reply, PRs you're involved in, and your own open PRs.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "alarms", "tabs", "sidePanel"],
   "host_permissions": ["https://api.github.com/*"],

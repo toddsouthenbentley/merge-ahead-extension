@@ -1,5 +1,5 @@
 // @ts-check
-import { INVOLVED_QUERY, REVIEW_REQUESTED_QUERY } from "./config.js";
+import { INVOLVED_QUERY, MY_PRS_QUERY, REVIEW_REQUESTED_QUERY } from "./config.js";
 
 /**
  * @typedef {{ repo: string, number: number, title: string, url: string, author: string, createdAt: string, updatedAt: string }} PullRequest
@@ -12,6 +12,7 @@ import { INVOLVED_QUERY, REVIEW_REQUESTED_QUERY } from "./config.js";
  *   reviewRequested: ReviewRequest[],
  *   awaitingReply: AwaitingReply[],
  *   involved: PullRequest[],
+ *   mine: PullRequest[],
  * }} Dashboard
  */
 
@@ -147,11 +148,12 @@ function threadsAwaitingReply(node, login) {
  * @returns {Promise<Dashboard>}
  */
 export async function fetchDashboard(token) {
-  const [login, reviewNodes, involvedNodes] = await Promise.all([
+  const [login, reviewNodes, involvedNodes, myNodes] = await Promise.all([
     fetchViewerLogin(token),
     searchPullRequests(token, REVIEW_REQUESTED_QUERY, 50, REVIEW_FIELDS),
     // Small pages keep the nested threads/comments under GraphQL's node limit.
     searchPullRequests(token, INVOLVED_QUERY, 25, INVOLVED_FIELDS),
+    searchPullRequests(token, MY_PRS_QUERY, 50, PR_FIELDS),
   ]);
 
   // PRs that were never drafts have no ReadyForReviewEvent; they were reviewable from creation.
@@ -170,5 +172,7 @@ export async function fetchDashboard(token) {
     .filter((pr) => !shown.has(pr.url))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-  return { login, fetchedAt: new Date().toISOString(), reviewRequested, awaitingReply, involved };
+  const mine = myNodes.map(toPullRequest).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  return { login, fetchedAt: new Date().toISOString(), reviewRequested, awaitingReply, involved, mine };
 }

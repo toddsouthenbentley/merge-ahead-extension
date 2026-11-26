@@ -5,6 +5,7 @@ A Chrome extension listing open pull requests in `iTwin/studio` and `iTwin/studi
 - **Review requested**: your review is requested. Sorted by when each PR was marked ready for review, oldest first. PRs that were never drafts use their creation time.
 - **Awaiting my reply**: unresolved review threads you commented on, where someone else has the last word. There's one link per thread.
 - **Other involved**: open PRs that involve you and aren't in the sections above, most recently updated first.
+- **My open PRs**: your own open, non-draft PRs, most recently updated first.
 
 The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻.
 

@@ -133,6 +133,7 @@ async function updateBadge({ token, dashboard, error }) {
       `${dashboard.reviewRequested.length} review requested`,
       `${dashboard.awaitingReply.length} awaiting your reply`,
       `${dashboard.involved.length} other involved`,
+      `${dashboard.mine.length} of your open PRs`,
     ].join("\n");
     await setBadge(waiting ? String(waiting) : "", "#0969da", `PR Dashboard\n${title}`);
   }
