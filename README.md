@@ -11,7 +11,7 @@ The toolbar badge shows how many PRs are in the first two sections. It refreshes
 
 Clicking a PR switches to a tab already open on that PR (any page of it), or opens a new tab. Thread links move the existing PR tab to the comment. ⌘-click and middle-click keep the browser's normal behaviour.
 
-**A−** / **A+** change the text size (11–28px, default 16px). The setting is saved and shared by the popup and side panel.
+**A−** / **A+** change the text size (11–28px, default 16px), and **A** resets it to the default. The setting is saved and shared by the popup and side panel.
 
 ## Install
 

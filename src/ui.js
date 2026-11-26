@@ -248,6 +248,12 @@ function header({ token, login, dashboard, loading }) {
     "A−",
   );
   smallerButton.addEventListener("click", () => changeFontSize(-1));
+  const resetButton = el(
+    "button",
+    { title: `Reset text size (${DEFAULT_FONT_SIZE}px)`, disabled: fontSize === DEFAULT_FONT_SIZE },
+    "A",
+  );
+  resetButton.addEventListener("click", () => changeFontSize(DEFAULT_FONT_SIZE - fontSize));
   const largerButton = el(
     "button",
     { title: `Larger text (now ${fontSize}px)`, disabled: fontSize >= MAX_FONT_SIZE },
@@ -267,6 +273,7 @@ function header({ token, login, dashboard, loading }) {
       token ? refreshButton : null,
       isPopup ? panelButton : null,
       smallerButton,
+      resetButton,
       largerButton,
       token ? forgetButton : null,
     ),
