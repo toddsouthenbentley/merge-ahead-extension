@@ -44,3 +44,5 @@ Repositories, excluded authors, the search queries and the refresh interval are 
 pnpm install
 pnpm check
 ```
+
+See [AGENTS.md](AGENTS.md) for design notes, gotchas and how to test the extension.
