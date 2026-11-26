@@ -1,6 +1,6 @@
 # PR Dashboard
 
-A Chrome extension listing open pull requests in `iTwin/studio` and `iTwin/studio-apps` that need you:
+A Chrome extension listing open pull requests that need you, in the repositories you choose:
 
 - **Review requested**: your review is requested. Sorted by when each PR was marked ready for review, oldest first. PRs that were never drafts use their creation time.
 - **Awaiting my reply**: unresolved review threads you commented on, where someone else has the last word. There's one link per thread.
@@ -25,7 +25,7 @@ After editing files, click the reload icon on the extension's card.
 
 ## Token
 
-The token is held in `chrome.storage.session`: in memory only, never written to disk, and cleared when Chrome quits. Paste it again after each restart. If GitHub rejects the token, the extension forgets it and asks again.
+The token is held in `chrome.storage.session`: in memory only, never written to disk, and cleared when Chrome quits. Paste it again after each restart. If GitHub rejects the token, the extension forgets it and asks again. To remove it yourself, use **Forget token** in the settings.
 
 To use your `gh` token:
 
@@ -35,11 +35,24 @@ gh auth token | pbcopy
 pbcopy < /dev/null
 ```
 
-Any token that can read pull requests in both repos works, for example a fine-grained token with read-only **Pull requests** access.
+Any token that can read pull requests in the repos you choose works, for example a fine-grained token with read-only **Pull requests** access. A fine-grained token only sees the organisations and repos it was granted, which also limits what the settings page can find.
 
-## Configuration
+## Settings
 
-Repositories, excluded authors, the search queries and the refresh interval are in [`src/config.js`](src/config.js).
+Open the settings with **⚙** in the popup or side panel, or with **Options** in the extension's menu.
+
+- **Repositories**: the dashboard only shows PRs from the repositories and accounts you pick. With none picked, it shows PRs from every repository. You can add repos by:
+  - choosing from suggestions based on the PRs you've been involved in over the last six months;
+  - searching by name, or by `owner/name` for repos outside your organisations;
+  - browsing your account or one of your organisations. Here you can also add all of its repos at once, including ones created later.
+- **Hide PRs from bots**: hides PRs opened by Dependabot and GitHub Actions. Both are ticked by default.
+- **GitHub token**: shows which account the token belongs to, with a **Forget token** button. A new token is entered in the popup or side panel.
+
+Changes are saved straight away and the dashboard refreshes. Tabs for PRs that drop off the dashboard as a result are closed like any other stale tab.
+
+Settings are kept in `chrome.storage.sync`, so they survive extension updates and reloads, and follow your Chrome profile to other computers if Chrome sync is on. Uninstalling the extension deletes them.
+
+The refresh interval and the list of bots are in [`src/config.js`](src/config.js).
 
 ## Type checking
 

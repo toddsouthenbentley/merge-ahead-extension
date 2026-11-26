@@ -1,7 +1,8 @@
 // @ts-check
-import { INVOLVED_QUERY, MY_PRS_QUERY, REVIEW_REQUESTED_QUERY } from "./config.js";
+import { buildQueries } from "./config.js";
 
 /**
+ * @typedef {import("./config.js").Settings} Settings
  * @typedef {{ repo: string, number: number, title: string, url: string, author: string, createdAt: string, updatedAt: string }} PullRequest
  * @typedef {PullRequest & { readyAt: string }} ReviewRequest
  * @typedef {{ path: string, line: number | null, lastAuthor: string, lastUrl: string, lastAt: string }} Thread
@@ -145,15 +146,17 @@ function threadsAwaitingReply(node, login) {
 
 /**
  * @param {string} token
+ * @param {Settings} settings
  * @returns {Promise<Dashboard>}
  */
-export async function fetchDashboard(token) {
+export async function fetchDashboard(token, settings) {
+  const queries = buildQueries(settings);
   const [login, reviewNodes, involvedNodes, myNodes] = await Promise.all([
     fetchViewerLogin(token),
-    searchPullRequests(token, REVIEW_REQUESTED_QUERY, 50, REVIEW_FIELDS),
+    searchPullRequests(token, queries.reviewRequested, 50, REVIEW_FIELDS),
     // Small pages keep the nested threads/comments under GraphQL's node limit.
-    searchPullRequests(token, INVOLVED_QUERY, 25, INVOLVED_FIELDS),
-    searchPullRequests(token, MY_PRS_QUERY, 50, PR_FIELDS),
+    searchPullRequests(token, queries.involved, 25, INVOLVED_FIELDS),
+    searchPullRequests(token, queries.mine, 50, PR_FIELDS),
   ]);
 
   // PRs that were never drafts have no ReadyForReviewEvent; they were reviewable from creation.
@@ -175,4 +178,139 @@ export async function fetchDashboard(token) {
   const mine = myNodes.map(toPullRequest).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return { login, fetchedAt: new Date().toISOString(), reviewRequested, awaitingReply, involved, mine };
+}
+
+/**
+ * @typedef {{ name: string, description: string | null, isPrivate: boolean }} RepoInfo `name` is "owner/name".
+ * @typedef {RepoInfo & { prCount: number }} RepoSuggestion
+ */
+
+const REPO_FIELDS = "nameWithOwner description isPrivate";
+
+/**
+ * @param {any} node
+ * @returns {RepoInfo}
+ */
+function toRepo(node) {
+  return { name: node.nameWithOwner, description: node.description ?? null, isPrivate: node.isPrivate };
+}
+
+/**
+ * Repos of PRs you've been involved in over the last six months, those with the most PRs first.
+ * @param {string} token
+ * @returns {Promise<RepoSuggestion[]>}
+ */
+export async function fetchActivityRepos(token) {
+  const since = new Date(Date.now() - 182 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+  const { search } = await graphql(
+    token,
+    `query($q: String!) {
+      search(query: $q, type: ISSUE, first: 100) {
+        nodes { ... on PullRequest { repository { ${REPO_FIELDS} } } }
+      }
+    }`,
+    { q: `is:pr involves:@me updated:>=${since} sort:updated-desc` },
+  );
+  /** @type {Map<string, RepoSuggestion>} */
+  const repos = new Map();
+  for (const node of search.nodes) {
+    if (node?.repository) {
+      const repo = toRepo(node.repository);
+      const entry = repos.get(repo.name) ?? { ...repo, prCount: 0 };
+      entry.prCount++;
+      repos.set(repo.name, entry);
+    }
+  }
+  return [...repos.values()].sort((a, b) => b.prCount - a.prCount || a.name.localeCompare(b.name));
+}
+
+/**
+ * Your own account, then your organisations.
+ * @param {string} token
+ * @returns {Promise<string[]>}
+ */
+export async function fetchOwners(token) {
+  const { viewer } = await graphql(token, "query { viewer { login organizations(first: 100) { nodes { login } } } }");
+  const orgs = viewer.organizations.nodes.map((/** @type {{ login: string }} */ org) => org.login);
+  return [viewer.login, ...orgs.sort((/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b))];
+}
+
+const MAX_OWNER_REPOS = 1000;
+
+/**
+ * Unarchived repos owned by a user or organisation, most recently pushed first.
+ * @param {string} token
+ * @param {string} owner
+ * @returns {Promise<RepoInfo[]>}
+ */
+export async function fetchOwnerRepos(token, owner) {
+  const query = `query($owner: String!, $cursor: String) {
+    repositoryOwner(login: $owner) {
+      repositories(first: 100, after: $cursor, isArchived: false, ownerAffiliations: OWNER,
+                   orderBy: { field: PUSHED_AT, direction: DESC }) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ${REPO_FIELDS} }
+      }
+    }
+  }`;
+  /** @type {RepoInfo[]} */
+  const repos = [];
+  /** @type {string | null} */
+  let cursor = null;
+  do {
+    const { repositoryOwner } = await graphql(token, query, { owner, cursor });
+    if (!repositoryOwner) {
+      throw new GitHubError(`Couldn't find the user or organisation ${owner}.`, 200);
+    }
+    const page = repositoryOwner.repositories;
+    repos.push(...page.nodes.map(toRepo));
+    cursor = page.pageInfo.hasNextPage && repos.length < MAX_OWNER_REPOS ? page.pageInfo.endCursor : null;
+  } while (cursor);
+  return repos;
+}
+
+/**
+ * Searches repo names within `owners`. "owner/partial-name" searches that owner instead, and an exact
+ * "owner/name" also finds a repo owned by anyone.
+ * @param {string} token
+ * @param {string} text
+ * @param {string[]} owners
+ * @returns {Promise<RepoInfo[]>}
+ */
+export async function searchRepos(token, text, owners) {
+  const [, owner, name] = /^([^/\s]+)\/(\S*)$/.exec(text.trim()) ?? [];
+  const terms = owner ? [name, `user:${owner}`] : [text.trim(), ...owners.map((login) => `user:${login}`)];
+  const q = [...terms, terms[0] ? "in:name" : "", "archived:false"].filter(Boolean).join(" ");
+  const [{ search }, exact] = await Promise.all([
+    graphql(
+      token,
+      `query($q: String!) { search(query: $q, type: REPOSITORY, first: 20) { nodes { ... on Repository { ${REPO_FIELDS} } } } }`,
+      { q },
+    ),
+    owner && name ? fetchRepo(token, owner, name) : null,
+  ]);
+  const found = search.nodes.filter((/** @type {any} */ node) => node?.nameWithOwner).map(toRepo);
+  return exact ? [exact, ...found.filter((/** @type {RepoInfo} */ repo) => repo.name !== exact.name)] : found;
+}
+
+/**
+ * @param {string} token
+ * @param {string} owner
+ * @param {string} name
+ * @returns {Promise<RepoInfo | null>} null if the repo doesn't exist or the token can't see it.
+ */
+async function fetchRepo(token, owner, name) {
+  try {
+    const { repository } = await graphql(
+      token,
+      `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`,
+      { owner, name },
+    );
+    return repository ? toRepo(repository) : null;
+  } catch (error) {
+    if (error instanceof GitHubError && error.status !== 401) {
+      return null;
+    }
+    throw error;
+  }
 }

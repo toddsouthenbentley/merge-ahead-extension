@@ -1,4 +1,5 @@
 // @ts-check
+import { el, present } from "./dom.js";
 import { groupTab, isPrTab, keepGroupCollapsed, SECTIONS } from "./tabs.js";
 
 /**
@@ -53,29 +54,6 @@ function changeFontSize(delta) {
  */
 function send(message) {
   return chrome.runtime.sendMessage(message);
-}
-
-/**
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {Record<string, unknown> & { dataset?: Record<string, string> }} [props] Element properties to assign.
- * @param {(Node | string | null | false)[]} children
- * @returns {HTMLElementTagNameMap[K]}
- */
-function el(tag, props = {}, ...children) {
-  const { dataset, ...rest } = props;
-  const element = Object.assign(document.createElement(tag), rest);
-  Object.assign(element.dataset, dataset);
-  element.append(...present(children));
-  return element;
-}
-
-/**
- * @param {(Node | string | null | false)[]} children
- * @returns {(Node | string)[]}
- */
-function present(children) {
-  return children.filter((child) => child !== null && child !== false);
 }
 
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { style: "narrow" });
@@ -248,8 +226,18 @@ function header({ token, login, dashboard, loading }) {
     }
   });
 
-  const forgetButton = el("button", { title: "Forget the token" }, "Forget token");
-  forgetButton.addEventListener("click", () => void send({ type: "clearToken" }));
+  const settingsButton = el(
+    "button",
+    { title: "Settings: repositories, bots and token" },
+    el("span", { className: "glyph" }, "⚙"),
+  );
+  settingsButton.addEventListener("click", () => {
+    void chrome.runtime.openOptionsPage().then(() => {
+      if (isPopup) {
+        window.close();
+      }
+    });
+  });
 
   const smallerButton = el(
     "button",
@@ -284,7 +272,7 @@ function header({ token, login, dashboard, loading }) {
       smallerButton,
       resetButton,
       largerButton,
-      token ? forgetButton : null,
+      settingsButton,
     ),
   );
 }

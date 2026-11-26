@@ -1,0 +1,105 @@
+.options {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.options h1 {
+  font-size: 1.4rem;
+}
+
+.options .page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 0.4rem;
+}
+
+.options .page-title img {
+  width: 4rem;
+  height: 4rem;
+}
+
+.options h2 {
+  margin: 1.6rem 0 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.options h3 {
+  margin: 1.1rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+.options p {
+  margin: 0.3rem 0;
+}
+
+.options input[type="search"],
+.options select {
+  font: inherit;
+  padding: 0.25rem 0.5rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+
+.options input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.options .row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.repo-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.3rem 0.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.repo-list li:last-child {
+  border-bottom: none;
+}
+
+.repo-list.scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.repo-list .name {
+  flex: none;
+  font-weight: 500;
+}
+
+.repo-list .description {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.repo-list button {
+  flex: none;
+  margin-left: auto;
+}
+
+.repo-list .empty {
+  border-bottom: none;
+}
+
+.checkboxes label {
+  display: block;
+  margin: 0.3rem 0;
+}

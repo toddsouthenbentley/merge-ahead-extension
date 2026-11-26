@@ -91,6 +91,12 @@ button:disabled {
   cursor: default;
 }
 
+/* Symbols that render smaller than the letters on neighbouring buttons. A transform doesn't change the button's size. */
+button .glyph {
+  display: inline-block;
+  transform: scale(1.4);
+}
+
 .section {
   margin-top: 0.75rem;
 }

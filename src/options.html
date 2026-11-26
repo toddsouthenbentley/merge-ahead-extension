@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PR Dashboard settings</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="options">
+      <div class="page-title">
+        <img src="icons/icon.svg" alt="" />
+        <h1>PR Dashboard settings</h1>
+      </div>
+      <p class="hint">Settings are saved as you change them and sync with your Chrome profile.</p>
+
+      <section>
+        <h2>Repositories</h2>
+        <p class="hint">
+          The dashboard only shows PRs from these repositories and accounts. With none selected, it shows PRs from
+          every repository.
+        </p>
+        <ul id="selected" class="repo-list"></ul>
+      </section>
+
+      <section>
+        <h2>Add repositories</h2>
+        <p id="discovery-error" class="error" hidden></p>
+
+        <h3>Suggested from your recent PRs</h3>
+        <ul id="suggested" class="repo-list scroll"></ul>
+
+        <h3>Search</h3>
+        <input id="search" type="search" placeholder="Repository name, or owner/name" autocomplete="off" />
+        <ul id="search-results" class="repo-list scroll"></ul>
+
+        <h3>Browse an account or organisation</h3>
+        <div class="row">
+          <select id="owner"></select>
+          <button id="add-owner" type="button"></button>
+        </div>
+        <input id="filter" type="search" placeholder="Filter repositories" autocomplete="off" />
+        <ul id="owner-repos" class="repo-list scroll"></ul>
+      </section>
+
+      <section>
+        <h2>Hide PRs from bots</h2>
+        <div id="bots" class="checkboxes"></div>
+      </section>
+
+      <section>
+        <h2>GitHub token</h2>
+        <div class="row">
+          <span id="token-status"></span>
+          <button id="forget-token" type="button">Forget token</button>
+        </div>
+        <p class="hint">
+          The token is held in memory only and cleared when Chrome quits. Enter it in the extension's popup or side
+          panel.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

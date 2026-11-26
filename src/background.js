@@ -1,6 +1,15 @@
 // @ts-check
 import { REFRESH_MINUTES } from "./config.js";
-import { fetchDashboard, fetchViewerLogin, GitHubError } from "./github.js";
+import {
+  fetchActivityRepos,
+  fetchDashboard,
+  fetchOwnerRepos,
+  fetchOwners,
+  fetchViewerLogin,
+  GitHubError,
+  searchRepos,
+} from "./github.js";
+import { loadSettings, onSettingsChanged } from "./settings.js";
 import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
 
 /**
@@ -14,8 +23,15 @@ import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
  *   loading?: boolean,
  * }} SessionState
  *
- * @typedef {{ type: "refresh" } | { type: "setToken", token: string } | { type: "clearToken" }} Message
- * @typedef {{ ok: true } | { ok: false, error: string }} MessageResponse
+ * @typedef {{ type: "refresh" } | { type: "setToken", token: string } | { type: "clearToken" }
+ *   | { type: "suggestRepos" } | { type: "listOwners" } | { type: "listOwnerRepos", owner: string }
+ *   | { type: "searchRepos", text: string, owners: string[] }} Message
+ * @typedef {{
+ *   ok: true,
+ *   suggestions?: import("./github.js").RepoSuggestion[],
+ *   repos?: import("./github.js").RepoInfo[],
+ *   owners?: string[],
+ * } | { ok: false, error: string }} MessageResponse
  */
 
 const ALARM = "refresh";
@@ -37,6 +53,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.tabGroups.onUpdated.addListener((group) => {
   rememberGroupColor(group).catch((error) => console.warn("Couldn't save the group colour", error));
 });
+
+onSettingsChanged(() => void refresh({ restart: true }));
 
 chrome.runtime.onMessage.addListener((/** @type {Message} */ message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) {
@@ -76,7 +94,23 @@ async function handleMessage(message) {
       await session.remove(["token", "login", "dashboard", "error", "loading"]);
       await updateBadge({});
       return { ok: true };
+    case "suggestRepos":
+      return { ok: true, suggestions: await fetchActivityRepos(await requireToken()) };
+    case "listOwners":
+      return { ok: true, owners: await fetchOwners(await requireToken()) };
+    case "listOwnerRepos":
+      return { ok: true, repos: await fetchOwnerRepos(await requireToken(), message.owner) };
+    case "searchRepos":
+      return { ok: true, repos: await searchRepos(await requireToken(), message.text, message.owners) };
   }
+}
+
+async function requireToken() {
+  const { token } = /** @type {SessionState} */ (await session.get("token"));
+  if (!token) {
+    throw new Error("Add your GitHub token in the extension's popup first.");
+  }
+  return token;
 }
 
 /**
@@ -111,7 +145,7 @@ async function doRefresh() {
   let update;
   let rejected = false;
   try {
-    update = { dashboard: await fetchDashboard(token), error: null };
+    update = { dashboard: await fetchDashboard(token, await loadSettings()), error: null };
   } catch (error) {
     rejected = error instanceof GitHubError && error.status === 401;
     update = { error: errorMessage(error) };
