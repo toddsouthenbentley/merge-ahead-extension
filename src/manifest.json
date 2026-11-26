@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PR Dashboard",
+  "name": "Merge Ahead",
   "version": "0.1.0",
   "description": "Pull requests waiting on you: review requests, threads awaiting your reply, PRs you're involved in, and your own open PRs.",
   "minimum_chrome_version": "116",
@@ -17,7 +17,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "PR Dashboard",
+    "default_title": "Merge Ahead",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",

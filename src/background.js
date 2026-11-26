@@ -167,9 +167,9 @@ async function doRefresh() {
 /** @param {SessionState} state */
 async function updateBadge({ token, dashboard, error }) {
   if (!token) {
-    await setBadge("?", "#6e7781", "PR Dashboard: enter a GitHub token");
+    await setBadge("?", "#6e7781", "Merge Ahead: enter a GitHub token");
   } else if (error) {
-    await setBadge("!", "#cf222e", `PR Dashboard: ${error}`);
+    await setBadge("!", "#cf222e", `Merge Ahead: ${error}`);
   } else if (dashboard) {
     const waiting = new Set([...dashboard.reviewRequested, ...dashboard.awaitingReply].map((pr) => pr.url)).size;
     const title = [
@@ -178,7 +178,7 @@ async function updateBadge({ token, dashboard, error }) {
       `${dashboard.involved.length} participating`,
       `${dashboard.mine.length} of your open PRs`,
     ].join("\n");
-    await setBadge(waiting ? String(waiting) : "", "#0969da", `PR Dashboard\n${title}`);
+    await setBadge(waiting ? String(waiting) : "", "#0969da", `Merge Ahead\n${title}`);
   }
 }
 
