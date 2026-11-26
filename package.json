@@ -1,0 +1,12 @@
+{
+  "name": "pr-dashboard-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.8",
+    "typescript": "^7.0.2"
+  }
+}
