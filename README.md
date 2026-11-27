@@ -9,7 +9,7 @@ A Chrome extension listing open pull requests that need you, in the repositories
 - **Participating**: other people's open PRs that you've commented on, been mentioned in or been assigned to, and that aren't in the sections above, most recently updated first.
 - **My open PRs**: your own open, non-draft PRs, most recently updated first.
 
-The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻.
+The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻. Refreshes pause while you're away (no keyboard or mouse input for 5 minutes, or the screen is locked), and catch up when you're back. Opening the popup or side panel also refreshes if the data is more than a minute old.
 
 Clicking a PR switches to a tab already open on that PR (any page of it), or opens a new tab. Thread links move the existing PR tab to the comment. ⌘-click and middle-click keep the browser's normal behaviour.
 

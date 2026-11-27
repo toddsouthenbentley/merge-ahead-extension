@@ -23,7 +23,8 @@ import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
  *   loading?: boolean,
  * }} SessionState
  *
- * @typedef {{ type: "refresh" } | { type: "setToken", token: string } | { type: "clearToken" }
+ * `maxAgeMinutes` on "refresh" skips it if the dashboard is newer than that.
+ * @typedef {{ type: "refresh", maxAgeMinutes?: number } | { type: "setToken", token: string } | { type: "clearToken" }
  *   | { type: "suggestRepos" } | { type: "listOwners" } | { type: "listOwnerRepos", owner: string }
  *   | { type: "searchRepos", text: string, owners: string[] }} Message
  * @typedef {{
@@ -35,6 +36,7 @@ import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
  */
 
 const ALARM = "refresh";
+const IDLE_SECONDS = REFRESH_MINUTES * 60;
 const session = chrome.storage.session;
 
 /** @type {Promise<void> | null} */
@@ -44,9 +46,18 @@ let rerun = false;
 chrome.runtime.onInstalled.addListener(start);
 chrome.runtime.onStartup.addListener(start);
 
+chrome.idle.setDetectionInterval(IDLE_SECONDS);
+
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) {
-    void refresh();
+    void refreshIfActive();
+  }
+});
+
+// Catch up on refreshes skipped while the user was away.
+chrome.idle.onStateChanged.addListener((state) => {
+  if (state === "active") {
+    void refreshIfStale(REFRESH_MINUTES);
   }
 });
 
@@ -77,7 +88,7 @@ async function start() {
 async function handleMessage(message) {
   switch (message.type) {
     case "refresh":
-      await refresh();
+      await (message.maxAgeMinutes === undefined ? refresh() : refreshIfStale(message.maxAgeMinutes));
       return { ok: true };
     case "setToken": {
       const token = message.token.trim();
@@ -111,6 +122,22 @@ async function requireToken() {
     throw new Error("Add your GitHub token in the extension's popup first.");
   }
   return token;
+}
+
+/** Skips the refresh while the user is idle or the screen is locked. */
+async function refreshIfActive() {
+  if ((await chrome.idle.queryState(IDLE_SECONDS)) === "active") {
+    await refresh();
+  }
+}
+
+/** @param {number} maxAgeMinutes */
+async function refreshIfStale(maxAgeMinutes) {
+  const { dashboard } = /** @type {SessionState} */ (await session.get("dashboard"));
+  if (dashboard && Date.now() - Date.parse(dashboard.fetchedAt) < maxAgeMinutes * 60_000) {
+    return;
+  }
+  await refresh();
 }
 
 /**

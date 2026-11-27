@@ -323,6 +323,8 @@ chrome.storage.local.onChanged.addListener((changes) => {
   }
 });
 setInterval(() => void render(), 60_000);
+// Background refreshes pause while the user is away, so catch up when the dashboard is opened.
+void send({ type: "refresh", maxAgeMinutes: 1 });
 void chrome.storage.local.get("fontSize").then(({ fontSize: stored }) => {
   applyFontSize(stored);
   return render();
