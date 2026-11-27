@@ -78,21 +78,70 @@ export async function keepGroupCollapsed(groupId, action) {
  * @param {Dashboard} dashboard
  */
 export async function groupTab(tab, prUrl, dashboard) {
-  const section = SECTIONS.find(({ key }) => dashboard[key].some((pr) => pr.url === prUrl));
+  const section = sectionFor(prUrl, dashboard);
   const tabId = tab.id;
   if (!section || tabId === undefined) {
     return;
   }
-  const [existing] = await chrome.tabGroups.query({ windowId: tab.windowId, title: section.title });
+  await addToSectionGroup(tabId, tab.windowId, section);
+  // One key per tab, so the popup and service worker never overwrite each other's entries.
+  await chrome.storage.session.set({ [`${OPENED_TAB_PREFIX}${tabId}`]: prUrl });
+}
+
+/**
+ * Moves tabs in the section groups to the group for their PR's current section, e.g. when a review request
+ * becomes a thread awaiting your reply. This includes the tab you're on. Tabs outside the groups are left alone,
+ * and tabs for PRs that left the dashboard are handled by `closeStaleTabs`.
+ * @param {Dashboard} dashboard
+ */
+export async function regroupTabs(dashboard) {
+  /** @type {Map<number, string>} */
+  const groupTitles = new Map();
+  for (const group of await chrome.tabGroups.query({})) {
+    if (group.title && GROUP_TITLES.has(group.title)) {
+      groupTitles.set(group.id, group.title);
+    }
+  }
+  if (!groupTitles.size) {
+    return;
+  }
+  const prUrls = SECTIONS.flatMap(({ key }) => dashboard[key].map((pr) => pr.url));
+  // One at a time, so a group created for one tab is found for the next.
+  for (const tab of await chrome.tabs.query({})) {
+    const title = groupTitles.get(tab.groupId);
+    const url = tab.url || tab.pendingUrl || "";
+    const prUrl = title ? prUrls.find((pr) => isPrTab(url, pr)) : undefined;
+    const section = prUrl ? sectionFor(prUrl, dashboard) : undefined;
+    if (section && section.title !== title && tab.id !== undefined) {
+      await addToSectionGroup(tab.id, tab.windowId, section);
+    }
+  }
+}
+
+/**
+ * The section a PR is grouped under: the first one it's in.
+ * @param {string} prUrl
+ * @param {Dashboard} dashboard
+ */
+function sectionFor(prUrl, dashboard) {
+  return SECTIONS.find(({ key }) => dashboard[key].some((pr) => pr.url === prUrl));
+}
+
+/**
+ * Adds a tab to its window's group for the section, creating the group (collapsed) if needed.
+ * @param {number} tabId
+ * @param {number} windowId
+ * @param {(typeof SECTIONS)[number]} section
+ */
+async function addToSectionGroup(tabId, windowId, section) {
+  const [existing] = await chrome.tabGroups.query({ windowId, title: section.title });
   if (existing) {
     await keepGroupCollapsed(existing.id, () => chrome.tabs.group({ groupId: existing.id, tabIds: tabId }));
   } else {
-    const groupId = await chrome.tabs.group({ tabIds: tabId, createProperties: { windowId: tab.windowId } });
+    const groupId = await chrome.tabs.group({ tabIds: tabId, createProperties: { windowId } });
     const color = (await savedColors())[section.key] ?? section.color;
     await chrome.tabGroups.update(groupId, { title: section.title, color, collapsed: true });
   }
-  // One key per tab, so the popup and service worker never overwrite each other's entries.
-  await chrome.storage.session.set({ [`${OPENED_TAB_PREFIX}${tabId}`]: prUrl });
 }
 
 /**

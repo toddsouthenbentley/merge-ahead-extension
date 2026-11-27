@@ -10,7 +10,7 @@ import {
   searchRepos,
 } from "./github.js";
 import { loadSettings, onSettingsChanged } from "./settings.js";
-import { closeStaleTabs, rememberGroupColor } from "./tabs.js";
+import { closeStaleTabs, regroupTabs, rememberGroupColor } from "./tabs.js";
 
 /**
  * Everything lives in chrome.storage.session: it is held in memory, cleared when the browser
@@ -187,6 +187,7 @@ async function doRefresh() {
   await session.set({ ...update, loading: false });
   await updateBadge(/** @type {SessionState} */ (await session.get(["token", "dashboard", "error"])));
   if (update.dashboard) {
+    await regroupTabs(update.dashboard).catch((error) => console.warn("Couldn't move PR tabs between groups", error));
     await closeStaleTabs(update.dashboard).catch((error) => console.warn("Couldn't close stale PR tabs", error));
   }
 }
