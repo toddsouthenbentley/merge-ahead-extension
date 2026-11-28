@@ -299,11 +299,22 @@ function header({ token, login, dashboard, loading }) {
   const refreshButton = el("button", { title: "Refresh now", disabled: !token || loading }, "↻");
   refreshButton.addEventListener("click", () => void send({ type: "refresh" }));
 
-  const panelButton = el("button", { title: "Open in side panel" }, "⇥");
+  const panelButton = el("button", { title: "Open in side panel. The toolbar button opens it from now on." }, "⇥");
   panelButton.addEventListener("click", () => {
     if (windowId !== undefined) {
-      void chrome.sidePanel.open({ windowId }).then(() => window.close());
+      // open() first, while the click still counts as a user gesture.
+      const opening = chrome.sidePanel.open({ windowId });
+      void Promise.all([opening, chrome.storage.local.set({ preferPanel: true })]).then(() => window.close());
     }
+  });
+
+  const popupButton = el(
+    "button",
+    { title: "Use the popup instead. The toolbar button opens it from now on, and this panel closes." },
+    "⇤",
+  );
+  popupButton.addEventListener("click", () => {
+    void chrome.storage.local.set({ preferPanel: false }).then(() => window.close());
   });
 
   const settingsButton = el(
@@ -348,7 +359,7 @@ function header({ token, login, dashboard, loading }) {
       "div",
       { className: "actions" },
       token ? refreshButton : null,
-      isPopup ? panelButton : null,
+      isPopup ? panelButton : popupButton,
       smallerButton,
       resetButton,
       largerButton,

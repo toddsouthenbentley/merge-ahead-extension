@@ -71,6 +71,13 @@ chrome.tabGroups.onUpdated.addListener((group) => {
 
 onSettingsChanged(() => void refresh({ restart: true }));
 
+void applyToolbarButton();
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (changes.preferPanel) {
+    void applyToolbarButton();
+  }
+});
+
 chrome.runtime.onMessage.addListener((/** @type {Message} */ message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) {
     return false;
@@ -78,6 +85,17 @@ chrome.runtime.onMessage.addListener((/** @type {Message} */ message, sender, se
   handleMessage(message).then(sendResponse, (error) => sendResponse({ ok: false, error: errorMessage(error) }));
   return true;
 });
+
+/**
+ * Makes the toolbar button open the side panel instead of the popup once the user has moved to the panel
+ * (`preferPanel` in storage.local, which survives updates). Chrome doesn't keep a popup set with setPopup
+ * across restarts, so this runs whenever the service worker starts.
+ */
+async function applyToolbarButton() {
+  const { preferPanel } = await chrome.storage.local.get("preferPanel");
+  await chrome.action.setPopup({ popup: preferPanel ? "" : "popup.html" });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: preferPanel === true });
+}
 
 async function start() {
   // Alarms aren't guaranteed to survive a browser restart; creating it again replaces any existing one.

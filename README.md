@@ -26,6 +26,8 @@ Clicking a PR switches to a tab already open on that PR (any page of it), or ope
 
 New tabs opened this way go into a tab group named after the PR's section (a PR that's both review-requested and awaiting your reply goes in **Awaiting my reply**). New groups start collapsed, and opening or switching to a PR from the extension keeps a collapsed group collapsed. If you change a group's colour in Chrome, it's remembered for that section the next time its group is created. Tabs already open on a PR aren't added to a group. After each refresh, a tab in one of these groups whose PR has moved to a different section (for example, a review request that now has a comment awaiting your reply) moves to that section's group, even if it's the tab you're on. A tab the extension opened is closed if its PR is no longer on the dashboard (merged, closed, or no longer needing you). It's only closed if it's still on that PR and still in one of these groups. Tabs you've navigated elsewhere, moved out of the groups, or are currently looking at are left alone. The extension forgets which tabs it opened when Chrome quits, so tabs restored after a restart aren't closed automatically.
 
+**⇥** in the popup moves the dashboard to the side panel, and from then on the toolbar button opens the side panel directly (and closes it again). This is remembered across restarts and extension updates. Chrome closes the side panel when the extension is updated or reloaded, and only lets it reopen on a click, so click the toolbar button to bring it back. **⇤** in the side panel switches back to the popup.
+
 **A−** / **A+** change the text size (11–28px, default 16px), and **A** resets it to the default. The setting is saved and shared by the popup and side panel.
 
 ## Install
