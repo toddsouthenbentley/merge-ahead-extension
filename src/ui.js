@@ -122,28 +122,33 @@ const CHECKS = {
   pending: { text: "● checks", className: "pending", title: "Checks are running" },
 };
 
+/**
+ * `note` follows `text` in amber, for something worth a look that doesn't change the status.
+ * @type {Record<NonNullable<import("./github.js").YourReview>, { text: string, className: string, title: string, note?: string }>}
+ */
 const YOUR_REVIEW = {
   approved: { text: "you: ✓ approved", className: "good", title: "You approved the latest commit" },
   approvedOutdated: {
-    text: "you: approved, new commits",
-    className: "pending",
-    title: "You approved, but commits were pushed since",
+    text: "you: ✓ approved",
+    note: "new commits",
+    className: "good",
+    title: "You approved, and commits were pushed since. Your approval still counts unless the repo dismisses it.",
   },
   changesRequested: { text: "you: changes requested", className: "", title: "Your latest review requests changes" },
   notApproved: {
-    text: "you: not approved",
-    className: "pending",
+    text: "you: approval pending",
+    className: "action",
     title: "You've reviewed or commented on the code, but haven't approved",
   },
 };
 
 /** @param {import("./github.js").PullRequestStats} stats */
 function statsLine(stats) {
-  /** @type {[string, string, string?][]} text, hover title, class */
+  /** @type {[string, string, string?, string?][]} text, hover title, class, note */
   const parts = [];
   if (stats.yourReview) {
-    const { text, title, className } = YOUR_REVIEW[stats.yourReview];
-    parts.push([text, title, className]);
+    const { text, title, className, note } = YOUR_REVIEW[stats.yourReview];
+    parts.push([text, title, className, note]);
   }
   if (stats.checks) {
     const { text, title, className } = CHECKS[stats.checks];
@@ -180,9 +185,11 @@ function statsLine(stats) {
   return el(
     "div",
     { className: "meta stats" },
-    ...parts.flatMap(([text, title, className = ""], index) => [
+    ...parts.flatMap(([text, title, className = "", note], index) => [
       index ? " · " : null,
-      el("span", { title, className }, text),
+      note
+        ? el("span", { title }, el("span", { className }, text), ", ", el("span", { className: "pending" }, note))
+        : el("span", { title, className }, text),
     ]),
   );
 }

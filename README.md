@@ -11,7 +11,7 @@ A Chrome extension listing open pull requests that need you, in the repositories
 
 Under each PR, a line shows:
 
-- your own latest review, on PRs you've reviewed: **✓ approved**, **approved, new commits** (commits were pushed after you approved), **changes requested**, or **not approved** (you only commented, or your approval was dismissed)
+- your own latest review, on PRs you've reviewed: **✓ approved** in green, with **new commits** in amber after it if commits were pushed since (your approval still counts unless the repo dismisses it, which shows as approval pending), **changes requested**, or **approval pending**, in bold purple (you only commented, or your approval was dismissed)
 - whether its checks are passing (✓), failing (✗) or running (●), if it has any
 - how many files it changes, and the lines added and removed (a zero count is left out)
 - how many other people approved it or requested changes, counting each reviewer's latest review. "Other" means your own review isn't counted, and it's left out on your own PRs

@@ -9,6 +9,7 @@
   --error: #cf222e;
   --good: #1a7f37;
   --pending: #9a6700;
+  --action: #8250df;
   --chip: #eff2f5;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
@@ -25,6 +26,7 @@
     --error: #f85149;
     --good: #3fb950;
     --pending: #d29922;
+    --action: #a371f7;
     --chip: #262c36;
   }
 }
@@ -157,6 +159,12 @@ a:hover .title,
 
 .stats .pending {
   color: var(--pending);
+}
+
+/* Something you need to do. */
+.stats .action {
+  color: var(--action);
+  font-weight: 600;
 }
 
 .stats .bad {
