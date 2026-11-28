@@ -3,7 +3,33 @@ import { buildQueries } from "./config.js";
 
 /**
  * @typedef {import("./config.js").Settings} Settings
- * @typedef {{ repo: string, number: number, title: string, url: string, author: string, createdAt: string, updatedAt: string }} PullRequest
+ * @typedef {{
+ *   checks: "passing" | "failing" | "pending" | null,
+ *   files: number,
+ *   additions: number,
+ *   deletions: number,
+ *   approvals: number,
+ *   changesRequested: number,
+ *   threads: number,
+ *   unresolved: number,
+ *   conflicts: boolean,
+ *   yours: boolean,
+ *   yourReview: YourReview,
+ * }} PullRequestStats `checks` is null when the PR has no checks. `approvals` and `changesRequested` count others'
+ *   latest reviews, not yours; `yours` is whether you opened the PR.
+ * @typedef {"approved" | "approvedOutdated" | "changesRequested" | "notApproved" | null} YourReview Your latest
+ *   review: "approvedOutdated" means commits were pushed after you approved, and "notApproved" that you only
+ *   commented or your approval was dismissed. Null if you haven't reviewed.
+ * @typedef {{
+ *   repo: string,
+ *   number: number,
+ *   title: string,
+ *   url: string,
+ *   author: string,
+ *   createdAt: string,
+ *   updatedAt: string,
+ *   stats: PullRequestStats,
+ * }} PullRequest
  * @typedef {PullRequest & { readyAt: string }} ReviewRequest
  * @typedef {{ path: string, line: number | null, lastAuthor: string, lastUrl: string, lastAt: string }} Thread
  * @typedef {PullRequest & { threads: Thread[] }} AwaitingReply
@@ -19,7 +45,13 @@ import { buildQueries } from "./config.js";
 
 const ENDPOINT = "https://api.github.com/graphql";
 
-const PR_FIELDS = "number title url createdAt updatedAt author { login } repository { name }";
+// The involved query adds its own reviewThreads selection; GraphQL merges the two since the arguments match.
+const PR_FIELDS = `number title url createdAt updatedAt author { login } repository { name }
+  changedFiles additions deletions mergeable headRefOid
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+  latestOpinionatedReviews(first: 100) { nodes { state author { login } commit { oid } } }
+  latestReviews(first: 100) { nodes { author { login } } }
+  reviewThreads(first: 100) { totalCount nodes { isResolved } }`;
 
 const REVIEW_FIELDS = `${PR_FIELDS}
   timelineItems(itemTypes: READY_FOR_REVIEW_EVENT, last: 1) {
@@ -101,11 +133,46 @@ async function searchPullRequests(token, searchQuery, pageSize, fields) {
   return nodes;
 }
 
+/** @type {Record<string, PullRequestStats["checks"]>} */
+const CHECK_STATES = {
+  SUCCESS: "passing",
+  FAILURE: "failing",
+  ERROR: "failing",
+  PENDING: "pending",
+  EXPECTED: "pending",
+};
+
 /**
  * @param {any} node
+ * @param {(review: any) => boolean} isMine
+ * @returns {YourReview}
+ */
+function yourReview(node, isMine) {
+  // latestOpinionatedReviews keeps an approval even if you commented after it; latestReviews also has
+  // comment-only and dismissed reviews, so it tells "commented" apart from "never reviewed".
+  const opinion = node.latestOpinionatedReviews.nodes.find(isMine);
+  if (opinion?.state === "APPROVED") {
+    return opinion.commit && opinion.commit.oid !== node.headRefOid ? "approvedOutdated" : "approved";
+  }
+  if (opinion?.state === "CHANGES_REQUESTED") {
+    return "changesRequested";
+  }
+  return node.latestReviews.nodes.some(isMine) ? "notApproved" : null;
+}
+
+/**
+ * @param {any} node
+ * @param {string} login The viewer, whose own reviews are reported separately from others'.
  * @returns {PullRequest}
  */
-function toPullRequest(node) {
+function toPullRequest(node, login) {
+  const me = login.toLowerCase();
+  /** @param {any} review */
+  const isMine = (review) => review.author?.login?.toLowerCase() === me;
+  const reviews = node.latestOpinionatedReviews.nodes.filter((/** @type {any} */ review) => !isMine(review));
+  /** @param {string} state */
+  const countReviews = (state) => reviews.filter((/** @type {any} */ review) => review.state === state).length;
+  const rollup = node.commits.nodes[0]?.commit.statusCheckRollup;
   return {
     repo: node.repository.name,
     number: node.number,
@@ -114,6 +181,20 @@ function toPullRequest(node) {
     author: node.author?.login ?? "ghost",
     createdAt: node.createdAt,
     updatedAt: node.updatedAt,
+    stats: {
+      checks: rollup ? (CHECK_STATES[rollup.state] ?? null) : null,
+      files: node.changedFiles,
+      additions: node.additions,
+      deletions: node.deletions,
+      approvals: countReviews("APPROVED"),
+      changesRequested: countReviews("CHANGES_REQUESTED"),
+      threads: node.reviewThreads.totalCount,
+      unresolved: node.reviewThreads.nodes.filter((/** @type {any} */ thread) => !thread.isResolved).length,
+      // UNKNOWN while GitHub is still working it out.
+      conflicts: node.mergeable === "CONFLICTING",
+      yours: node.author?.login?.toLowerCase() === me,
+      yourReview: yourReview(node, isMine),
+    },
   };
 }
 
@@ -161,21 +242,21 @@ export async function fetchDashboard(token, settings) {
 
   // PRs that were never drafts have no ReadyForReviewEvent; they were reviewable from creation.
   const reviewRequested = reviewNodes
-    .map((node) => ({ ...toPullRequest(node), readyAt: node.timelineItems.nodes[0]?.createdAt ?? node.createdAt }))
+    .map((node) => ({ ...toPullRequest(node, login), readyAt: node.timelineItems.nodes[0]?.createdAt ?? node.createdAt }))
     .sort((a, b) => a.readyAt.localeCompare(b.readyAt));
 
   const awaitingReply = involvedNodes
-    .map((node) => ({ ...toPullRequest(node), threads: threadsAwaitingReply(node, login) }))
+    .map((node) => ({ ...toPullRequest(node, login), threads: threadsAwaitingReply(node, login) }))
     .filter((pr) => pr.threads.length > 0)
     .sort((a, b) => a.threads[0].lastAt.localeCompare(b.threads[0].lastAt));
 
   const shown = new Set([...reviewRequested, ...awaitingReply].map((pr) => pr.url));
   const involved = involvedNodes
-    .map(toPullRequest)
+    .map((node) => toPullRequest(node, login))
     .filter((pr) => !shown.has(pr.url))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-  const mine = myNodes.map(toPullRequest).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const mine = myNodes.map((node) => toPullRequest(node, login)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return { login, fetchedAt: new Date().toISOString(), reviewRequested, awaitingReply, involved, mine };
 }

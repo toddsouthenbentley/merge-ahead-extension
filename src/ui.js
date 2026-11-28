@@ -109,6 +109,85 @@ function link(url, prUrl, ...children) {
 }
 
 /**
+ * @param {number} count
+ * @param {string} noun
+ */
+function plural(count, noun) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+const CHECKS = {
+  passing: { text: "✓ checks", className: "good", title: "Checks are passing" },
+  failing: { text: "✗ checks", className: "bad", title: "Checks are failing" },
+  pending: { text: "● checks", className: "pending", title: "Checks are running" },
+};
+
+const YOUR_REVIEW = {
+  approved: { text: "you: ✓ approved", className: "good", title: "You approved the latest commit" },
+  approvedOutdated: {
+    text: "you: approved, new commits",
+    className: "pending",
+    title: "You approved, but commits were pushed since",
+  },
+  changesRequested: { text: "you: changes requested", className: "", title: "Your latest review requests changes" },
+  notApproved: {
+    text: "you: not approved",
+    className: "pending",
+    title: "You've reviewed or commented on the code, but haven't approved",
+  },
+};
+
+/** @param {import("./github.js").PullRequestStats} stats */
+function statsLine(stats) {
+  /** @type {[string, string, string?][]} text, hover title, class */
+  const parts = [];
+  if (stats.yourReview) {
+    const { text, title, className } = YOUR_REVIEW[stats.yourReview];
+    parts.push([text, title, className]);
+  }
+  if (stats.checks) {
+    const { text, title, className } = CHECKS[stats.checks];
+    parts.push([text, title, className]);
+  }
+  parts.push([
+    [plural(stats.files, "file"), stats.additions && `+${stats.additions}`, stats.deletions && `−${stats.deletions}`]
+      .filter(Boolean)
+      .join(" "),
+    "Files changed, and lines added and removed",
+  ]);
+  // On others' PRs, "other" makes it clear your own review isn't in the count.
+  const other = stats.yours ? "" : "other ";
+  const reviewers = stats.yours ? "Reviewers" : "Reviewers other than you";
+  if (stats.approvals) {
+    parts.push([
+      plural(stats.approvals, `${other}approval`),
+      `${reviewers} whose latest review approves`,
+    ]);
+  }
+  if (stats.changesRequested) {
+    parts.push([
+      plural(stats.changesRequested, `${other}change request`),
+      `${reviewers} whose latest review requests changes`,
+      "bad",
+    ]);
+  }
+  if (stats.unresolved) {
+    parts.push([`${stats.unresolved}/${stats.threads} unresolved`, "Unresolved review threads, out of all of them"]);
+  }
+  if (stats.conflicts) {
+    parts.push(["conflicts", "Has merge conflicts", "bad"]);
+  }
+  return el(
+    "div",
+    { className: "meta stats" },
+    ...parts.flatMap(([text, title, className = ""], index) => [
+      index ? " · " : null,
+      el("span", { title, className }, text),
+    ]),
+  );
+}
+
+/**
  * @param {PullRequest} pr
  * @param {string} when
  * @param {HTMLElement | null} [extra]
@@ -119,6 +198,7 @@ function prItem(pr, when, extra = null) {
     { className: "pr" },
     link(pr.url, pr.url, el("span", { className: "title" }, pr.title)),
     el("div", { className: "meta" }, `${pr.repo}#${pr.number} · ${pr.author} · ${when}`),
+    statsLine(pr.stats),
     extra,
   );
 }
@@ -157,7 +237,7 @@ function dashboardView({ dashboard }) {
       dashboard.awaitingReply.map((pr) =>
         prItem(
           pr,
-          `${pr.threads.length} thread${pr.threads.length === 1 ? "" : "s"}`,
+          `${plural(pr.threads.length, "thread")} awaiting you`,
           el(
             "ul",
             { className: "threads" },

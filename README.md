@@ -9,6 +9,17 @@ A Chrome extension listing open pull requests that need you, in the repositories
 - **Participating**: other people's open PRs that you've commented on, been mentioned in or been assigned to, and that aren't in the sections above, most recently updated first.
 - **My open PRs**: your own open, non-draft PRs, most recently updated first.
 
+Under each PR, a line shows:
+
+- your own latest review, on PRs you've reviewed: **✓ approved**, **approved, new commits** (commits were pushed after you approved), **changes requested**, or **not approved** (you only commented, or your approval was dismissed)
+- whether its checks are passing (✓), failing (✗) or running (●), if it has any
+- how many files it changes, and the lines added and removed (a zero count is left out)
+- how many other people approved it or requested changes, counting each reviewer's latest review. "Other" means your own review isn't counted, and it's left out on your own PRs
+- how many review threads are unresolved, out of all of them, if any are
+- whether it has merge conflicts
+
+Parts with nothing to show, such as no reviews or no unresolved threads, are left out. Hover over a part to see what it means.
+
 The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻. Refreshes pause while you're away (no keyboard or mouse input for 5 minutes, or the screen is locked), and catch up when you're back. Opening the popup or side panel also refreshes if the data is more than a minute old.
 
 Clicking a PR switches to a tab already open on that PR (any page of it), or opens a new tab. Thread links move the existing PR tab to the comment. ⌘-click and middle-click keep the browser's normal behaviour.
@@ -37,7 +48,7 @@ gh auth token | pbcopy
 pbcopy < /dev/null
 ```
 
-Any token that can read pull requests in the repos you choose works, for example a fine-grained token with read-only **Pull requests** access. A fine-grained token only sees the organisations and repos it was granted, which also limits what the settings page can find.
+Any token that can read pull requests in the repos you choose works, for example a fine-grained token with read-only **Pull requests** access. A fine-grained token may also need read access to **Commit statuses** for the checks; this hasn't been tested. A fine-grained token only sees the organisations and repos it was granted, which also limits what the settings page can find.
 
 ## Settings
 
