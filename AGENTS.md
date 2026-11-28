@@ -9,6 +9,7 @@ Notes for working on this extension, for people and coding agents. See [README.m
 - **Refreshes don't overlap.** A refresh that is already running is joined instead of starting another. A token change waits for it to finish, then runs again with the new token. Results are discarded if the token changed or was cleared during the request.
 - **Refreshes pause while the user is away.** The alarm's refresh is skipped unless `chrome.idle` reports `active` (idle and locked both count as away, and the idle threshold is the refresh interval). When the state goes back to `active`, the service worker refreshes if the dashboard is older than the interval. Opening the popup or side panel sends `refresh` with `maxAgeMinutes: 1`, so what's shown is never far behind. There's no check for battery power: extensions can only read it through an offscreen document, and skipping refreshes while away already saves most of the requests.
 - **Any GraphQL error fails the whole refresh.** GitHub can return partial data, for example with PRs hidden by SAML SSO, which would silently drop PRs. A 401 also clears the token so the UI asks for a new one.
+- **Optional gh helper.** [`native-host/install.sh`](native-host/install.sh) (macOS, Linux) and [`native-host/install.ps1`](native-host/install.ps1) (Windows) install a native messaging host (`merge_ahead.gh_token`) that replies to any message with `{"token": …}` from `gh auth token`, or `{"error": …}`. When a refresh starts with no token, the service worker asks it, inside the refresh so it can't race a pasted token. A failed `sendNativeMessage` means it isn't installed, and is silent. `helperOff` in session storage stops it asking after **Forget token**, or after GitHub rejects the helper's token (a rejected pasted token falls back to the helper). The helper bakes in `gh`'s full path because Chrome doesn't give it the shell's `PATH`, and it must never print the token anywhere but its reply. On Windows, Chrome can only start an `.exe`, `.bat` or `.cmd`, so the helper is a `.bat` that runs PowerShell with `-EncodedCommand`: execution policies block script files but not commands. Keep the two installers' helpers in step. The manifest has no `key`: adding one would change the extension ID, and with it lose the settings in `storage.sync` and `storage.local`.
 - **One UI, two pages.** [`src/popup.html`](src/popup.html) and [`src/panel.html`](src/panel.html) differ only in `data-view`, and both load `ui.js`.
 - **No build step.** Plain ES modules with `// @ts-check` and JSDoc types, loaded directly from `src/`. `pnpm check` runs TypeScript as a type check only.
 - **Settings and queries.** [`src/config.js`](src/config.js) builds the search queries from the settings and holds the defaults and the list of bots. It uses no Chrome APIs. [`src/settings.js`](src/settings.js) loads and saves the settings in `chrome.storage.sync`, and the service worker refreshes when they change. The fetching, filtering and repo-discovery logic is in [`src/github.js`](src/github.js), which also uses no Chrome APIs, so you can run it in Node. [`src/dom.js`](src/dom.js) has the small element helpers shared by `ui.js` and `options.js`.
@@ -46,10 +47,29 @@ There are no committed tests yet. Earlier testing used throwaway Playwright scri
 - **Use a real token from an environment variable**, for example `GH_TOKEN_VALUE="$(gh auth token)" node test.mjs`, and never print it.
 - **Check `disabled` rather than clicking disabled buttons.** Playwright waits 30 seconds before giving up on them.
 - **Test `github.js` in Node** by importing `fetchDashboard` and calling it with a token and settings, for example `DEFAULT_SETTINGS` from `config.js` with some `repos`. Compare its output with the queries from `buildQueries` run through `gh api graphql`. The repo-discovery functions (`fetchActivityRepos`, `fetchOwners`, `fetchOwnerRepos`, `searchRepos`) can be tested the same way.
+- **Test the gh helper outside Chrome** by running it from Node with a minimal environment, the way Chrome does (`env: { HOME, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" }`). Check that the 4-byte little-endian length matches the JSON after it, and compare the token with `gh auth token` in code rather than printing it. Playwright's Chromium reads native messaging hosts from its own folder (`~/Library/Application Support/Chromium/NativeMessagingHosts` on macOS), not Chrome's.
 
 ## Making changes
 
 1. Edit files in `src/`.
 2. Run `pnpm check`.
-3. Click the reload icon on the extension's card in `chrome://extensions`. Reloading clears the in-memory token, so paste it again.
+3. Click the reload icon on the extension's card in `chrome://extensions`. Reloading clears the in-memory token, so paste it again, unless the gh helper is installed.
 4. Update [README.md](README.md) if behaviour or setup changes, and this file if the design or gotchas change.
+
+## Follow-ups
+
+- **Test the gh helper on Windows.** `native-host/install.ps1` hasn't been run yet; the gh helper has only been tested on macOS. On a Windows VM, check:
+  - the ID it prints matches `chrome://extensions`;
+  - the helper's reply has a correct length prefix and nothing else on stdout. This checks both without printing the token:
+
+    ```powershell
+    $psi = New-Object Diagnostics.ProcessStartInfo "$env:LOCALAPPDATA\Merge Ahead\gh-token.bat"
+    $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+    $p = [Diagnostics.Process]::Start($psi); $p.StandardInput.Close()
+    $ms = New-Object IO.MemoryStream; $p.StandardOutput.BaseStream.CopyTo($ms); $b = $ms.ToArray()
+    $reply = [Text.Encoding]::UTF8.GetString($b, 4, $b.Length - 4) | ConvertFrom-Json
+    "declared $([BitConverter]::ToInt32($b, 0)), actual $($b.Length - 4), matches gh: $($reply.token -eq (gh auth token))"
+    ```
+  - reloading the extension signs in without pasting;
+  - `-Uninstall` removes the registry key and the folder.
+- **Edge support (not planned for now).** The extension should work unchanged in Edge. On Windows, Edge falls back to Chrome's native messaging registry key, so `install.ps1` probably already covers it. On macOS and Linux, Edge only reads its own folder (`~/Library/Application Support/Microsoft Edge/NativeMessagingHosts/`, `~/.config/microsoft-edge/NativeMessagingHosts/`), so `install.sh` would also need to write the host file there. The UI and settings page also say "Chrome" in places.

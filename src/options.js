@@ -226,8 +226,12 @@ async function loadDiscovery() {
 }
 
 async function renderToken() {
-  const { token, login } = /** @type {SessionState} */ (await chrome.storage.session.get(["token", "login"]));
-  tokenStatus.textContent = token ? `Signed in as ${login ?? "an unknown user"}.` : "No token.";
+  const { token, login, tokenFromHelper } = /** @type {SessionState} */ (
+    await chrome.storage.session.get(["token", "login", "tokenFromHelper"])
+  );
+  tokenStatus.textContent = token
+    ? `Signed in as ${login ?? "an unknown user"}${tokenFromHelper ? ", with the token from gh" : ""}.`
+    : "No token.";
   forgetButton.disabled = !token;
 }
 

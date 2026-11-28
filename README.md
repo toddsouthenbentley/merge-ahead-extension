@@ -38,7 +38,7 @@ After editing files, click the reload icon on the extension's card.
 
 ## Token
 
-The token is held in `chrome.storage.session`: in memory only, never written to disk, and cleared when Chrome quits. Paste it again after each restart. If GitHub rejects the token, the extension forgets it and asks again. To remove it yourself, use **Forget token** in the settings.
+The token is held in `chrome.storage.session`: in memory only, never written to disk, and cleared when Chrome quits. Paste it again after each restart, or install the gh helper below so the extension gets it itself. If GitHub rejects the token, the extension forgets it and asks again. To remove it yourself, use **Forget token** in the settings.
 
 To use your `gh` token:
 
@@ -49,6 +49,30 @@ pbcopy < /dev/null
 ```
 
 Any token that can read pull requests in the repos you choose works, for example a fine-grained token with read-only **Pull requests** access. A fine-grained token may also need read access to **Commit statuses** for the checks; this hasn't been tested. A fine-grained token only sees the organisations and repos it was granted, which also limits what the settings page can find.
+
+### gh helper (optional)
+
+A small helper lets the extension run `gh auth token` itself, so you never paste the token and it never goes through the clipboard. It uses Chrome [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), which lets only this extension run it. Install it once from the repo folder:
+
+```bash
+# macOS and Linux
+native-host/install.sh
+```
+
+```powershell
+# Windows, in PowerShell (not Git Bash)
+powershell -ExecutionPolicy Bypass -File native-host\install.ps1
+```
+
+It writes a helper that runs `gh`, and registers it with Chrome:
+
+- macOS: `~/Library/Application Support/Merge Ahead/gh-token`, registered by `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/merge_ahead.gh_token.json`
+- Linux (untested): `~/.local/share/merge-ahead/gh-token`, registered by `~/.config/google-chrome/NativeMessagingHosts/merge_ahead.gh_token.json`
+- Windows (untested): `%LOCALAPPDATA%\Merge Ahead\gh-token.bat` and `merge_ahead.gh_token.json` next to it, registered by the registry key `HKCU\Software\Google\Chrome\NativeMessagingHosts\merge_ahead.gh_token`. The `.bat` runs PowerShell with the code passed inline, so an execution policy that blocks scripts doesn't block it.
+
+The installer works out the extension's ID from the path of `src/`, which is how Chrome assigns IDs to unpacked extensions. Check that the ID it prints matches the one on the extension's card in `chrome://extensions`. If it doesn't, pass the right ID: `native-host/install.sh <extension-id>`, or `install.ps1 <extension-id>` on Windows. Run it again after moving the repo, or after moving or reinstalling `gh`. To remove it, run `native-host/install.sh --uninstall`, or `install.ps1 -Uninstall`.
+
+With the helper installed, the extension asks it for a token whenever it has none: when Chrome starts, and after a pasted token is rejected. The token is still only held in memory. If GitHub rejects the helper's token, or you click **Forget token**, the extension stops asking the helper until you enter a token or restart Chrome. Without the helper, nothing changes.
 
 ## Settings
 

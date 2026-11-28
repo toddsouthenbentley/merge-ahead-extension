@@ -21,7 +21,10 @@ import { closeStaleTabs, regroupTabs, rememberGroupColor } from "./tabs.js";
  *   dashboard?: import("./github.js").Dashboard,
  *   error?: string | null,
  *   loading?: boolean,
- * }} SessionState
+ *   tokenFromHelper?: boolean,
+ *   helperOff?: boolean,
+ * }} SessionState `tokenFromHelper` is whether the token came from the gh helper (see native-host/install.sh);
+ *   `helperOff` stops asking it, after Forget token or when GitHub rejects its token.
  *
  * `maxAgeMinutes` on "refresh" skips it if the dashboard is newer than that.
  * @typedef {{ type: "refresh", maxAgeMinutes?: number } | { type: "setToken", token: string } | { type: "clearToken" }
@@ -37,6 +40,7 @@ import { closeStaleTabs, regroupTabs, rememberGroupColor } from "./tabs.js";
 
 const ALARM = "refresh";
 const IDLE_SECONDS = REFRESH_MINUTES * 60;
+const NATIVE_HOST = "merge_ahead.gh_token";
 const session = chrome.storage.session;
 
 /** @type {Promise<void> | null} */
@@ -96,13 +100,15 @@ async function handleMessage(message) {
         return { ok: false, error: "Enter a token." };
       }
       const login = await fetchViewerLogin(token);
-      await session.set({ token, login, error: null });
+      await session.set({ token, login, error: null, tokenFromHelper: false, helperOff: false });
       void refresh({ restart: true });
       return { ok: true };
     }
     case "clearToken":
       // Not session.clear(): that would also forget which tabs were opened from the dashboard.
-      await session.remove(["token", "login", "dashboard", "error", "loading"]);
+      await session.remove(["token", "login", "dashboard", "error", "loading", "tokenFromHelper"]);
+      // Otherwise the next refresh would get the token straight back from the helper.
+      await session.set({ helperOff: true });
       await updateBadge({});
       return { ok: true };
     case "suggestRepos":
@@ -161,7 +167,7 @@ function refresh({ restart = false } = {}) {
 }
 
 async function doRefresh() {
-  const { token } = /** @type {SessionState} */ (await session.get("token"));
+  const token = (/** @type {SessionState} */ (await session.get("token"))).token ?? (await tokenFromHelper());
   if (!token) {
     await session.set({ loading: false });
     await updateBadge({});
@@ -182,7 +188,12 @@ async function doRefresh() {
     return;
   }
   if (rejected) {
-    await session.remove(["token", "dashboard"]);
+    const { tokenFromHelper } = /** @type {SessionState} */ (await session.get("tokenFromHelper"));
+    await session.remove(["token", "dashboard", "tokenFromHelper"]);
+    // A rejected pasted token falls back to the helper; a rejected helper token would only come back again.
+    if (tokenFromHelper) {
+      await session.set({ helperOff: true });
+    }
   }
   await session.set({ ...update, loading: false });
   await updateBadge(/** @type {SessionState} */ (await session.get(["token", "dashboard", "error"])));
@@ -190,6 +201,47 @@ async function doRefresh() {
     await regroupTabs(update.dashboard).catch((error) => console.warn("Couldn't move PR tabs between groups", error));
     await closeStaleTabs(update.dashboard).catch((error) => console.warn("Couldn't close stale PR tabs", error));
   }
+}
+
+/**
+ * Gets a token from the optional native helper, which runs `gh auth token` (see native-host/install.sh),
+ * and saves it like a pasted one.
+ * @returns {Promise<string | undefined>} Undefined if the helper isn't installed, is off, or fails.
+ */
+async function tokenFromHelper() {
+  if ((/** @type {SessionState} */ (await session.get("helperOff"))).helperOff) {
+    return undefined;
+  }
+  /** @type {{ token?: string, error?: string } | undefined} */
+  let reply;
+  try {
+    reply = await chrome.runtime.sendNativeMessage(NATIVE_HOST, {});
+  } catch {
+    // Not installed: fall back to pasting.
+    return undefined;
+  }
+  if (!reply?.token) {
+    await session.set({ error: `Couldn't get a token from gh: ${reply?.error ?? "no reply"}` });
+    return undefined;
+  }
+  const { token } = reply;
+  let login;
+  try {
+    login = await fetchViewerLogin(token);
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 401) {
+      await session.set({ helperOff: true });
+    }
+    await session.set({ error: `gh's token didn't work: ${errorMessage(error)}` });
+    return undefined;
+  }
+  // A token pasted, or Forget token clicked, while the helper was running wins.
+  const current = /** @type {SessionState} */ (await session.get(["token", "helperOff"]));
+  if (current.token || current.helperOff) {
+    return undefined;
+  }
+  await session.set({ token, login, error: null, tokenFromHelper: true });
+  return token;
 }
 
 /** @param {SessionState} state */
