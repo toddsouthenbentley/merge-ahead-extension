@@ -2,33 +2,52 @@
 
 # Merge Ahead
 
-A Chrome extension listing open pull requests that need you, in the repositories you choose:
+A Chrome extension that lists the open pull requests waiting on you, in the repositories you choose.
 
-- **Review requested**: your review is requested. Sorted by when each PR was marked ready for review, oldest first. PRs that were never drafts use their creation time.
-- **Awaiting my reply**: unresolved review threads you commented on where, since your last comment, the PR's author has replied or someone has @-mentioned you. Replies from anyone else don't count, so those PRs stay in **Participating**. There's one link per thread.
-- **Participating**: other people's open PRs that you've commented on, been mentioned in or been assigned to, and that aren't in the sections above, most recently updated first.
-- **My open PRs**: your own open, non-draft PRs, most recently updated first.
+## Sections
 
-Under each PR, a line shows:
+- **Review requested**: your review is requested. Oldest first, by when the PR was marked ready for review.
+- **Awaiting my reply**: unresolved review threads you commented on where, since your last comment, the PR's author has replied or someone has @-mentioned you. There's one link per thread.
+- **Participating**: other people's PRs you've commented on, been mentioned in or been assigned to, and that aren't in the sections above.
+- **My open PRs**: your own open, non-draft PRs.
 
-- your own latest review, on PRs you've reviewed: **✓ approved** in green, with **new commits** in amber after it if commits were pushed since (your approval still counts unless the repo dismisses it, which shows as approval pending), **changes requested**, or **approval pending**, in bold purple (you only commented, or your approval was dismissed)
-- whether its checks are passing (✓), failing (✗) or running (●), if it has any
-- how many files it changes, and the lines added and removed (a zero count is left out)
-- how many other people approved it or requested changes, counting each reviewer's latest review. "Other" means your own review isn't counted, and it's left out on your own PRs
-- how many review threads are unresolved, out of all of them, if any are
-- whether it has merge conflicts
+The last two are sorted by most recently updated. The toolbar badge counts the PRs in the first two.
 
-Parts with nothing to show, such as no reviews or no unresolved threads, are left out. Hover over a part to see what it means.
+## PR details
 
-The toolbar badge shows how many PRs are in the first two sections. It refreshes every 5 minutes, and you can refresh manually with ↻. Refreshes pause while you're away (no keyboard or mouse input for 5 minutes, or the screen is locked), and catch up when you're back. Opening the popup or side panel also refreshes if the data is more than a minute old.
+A line under each PR sums up its state. Parts with nothing to show are left out, and hovering over a part explains it.
 
-Clicking a PR switches to a tab already open on that PR (any page of it), or opens a new tab. Thread links move the existing PR tab to the comment. ⌘-click and middle-click keep the browser's normal behaviour.
+| Part | Meaning |
+| --- | --- |
+| `you: ✓ approved` | You approved. `new commits` after it means commits were pushed since. Your approval still counts unless the repo dismisses it. |
+| `you: changes requested` | Your latest review requests changes. |
+| `you: approval pending` | You reviewed or commented without approving, or your approval was dismissed. |
+| `✓ checks`, `✗ checks`, `● checks` | Checks are passing, failing or running. |
+| `3 files +40 −12` | Files changed, and lines added and removed. |
+| `2 other approvals`, `1 other change request` | Other reviewers' latest reviews. On your own PRs it doesn't say "other". |
+| `2/5 unresolved` | Unresolved review threads, out of all of them. |
+| `conflicts` | The PR has merge conflicts. |
 
-New tabs opened this way go into a tab group named after the PR's section (a PR that's both review-requested and awaiting your reply goes in **Awaiting my reply**). New groups start collapsed, and opening or switching to a PR from the extension keeps a collapsed group collapsed. If you change a group's colour in Chrome, it's remembered for that section the next time its group is created. Tabs already open on a PR aren't added to a group. After each refresh, a tab in one of these groups whose PR has moved to a different section (for example, a review request that now has a comment awaiting your reply) moves to that section's group, even if it's the tab you're on. A tab the extension opened is closed if its PR is no longer on the dashboard (merged, closed, or no longer needing you). It's only closed if it's still on that PR and still in one of these groups. Tabs you've navigated elsewhere, moved out of the groups, or are currently looking at are left alone. The extension forgets which tabs it opened when Chrome quits, so tabs restored after a restart aren't closed automatically.
+## Refreshing
 
-**⇥** in the popup moves the dashboard to the side panel, and from then on the toolbar button opens the side panel directly (and closes it again). This is remembered across restarts and extension updates. Chrome closes the side panel when the extension is updated or reloaded, and only lets it reopen on a click, so click the toolbar button to bring it back. **⇤** in the side panel switches back to the popup.
+The dashboard refreshes every 5 minutes, and when you click **↻**. Refreshes pause while you're away (no input for 5 minutes, or the screen is locked) and catch up when you're back. Opening the popup or side panel also refreshes if the data is more than a minute old.
 
-**A−** / **A+** change the text size (11–28px, default 16px), and **A** resets it to the default. The setting is saved and shared by the popup and side panel.
+## Tabs
+
+Clicking a PR switches to a tab already open on it, or opens a new one. Thread links take that tab to the comment. Middle-clicks and clicks with a modifier key (Ctrl, ⌘, Shift or Alt) work as usual.
+
+New tabs go into a collapsed tab group named after the PR's section. After each refresh:
+
+- If a PR has moved to another section, its tab moves to that section's group, even if it's the tab you're on.
+- If a PR has left the dashboard (merged, closed or no longer needing you), the extension closes the tab it opened for it. It leaves the tab open if you're looking at it, have moved it out of the group or have navigated it to another page.
+
+Tabs restored after Chrome restarts are never closed automatically. If you change a group's colour, it's remembered and used the next time that section's group is created.
+
+## Popup and side panel
+
+- **⇥** moves the dashboard to the side panel, and from then on the toolbar button opens and closes the side panel. **⇤** switches back to the popup. Chrome closes the side panel when the extension is updated or reloaded, so click the toolbar button to bring it back.
+- **A−** and **A+** change the text size, and **A** resets it.
+- **⚙** opens the settings.
 
 ## Install
 
