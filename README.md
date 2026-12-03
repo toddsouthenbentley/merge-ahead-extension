@@ -5,7 +5,7 @@
 A Chrome extension listing open pull requests that need you, in the repositories you choose:
 
 - **Review requested**: your review is requested. Sorted by when each PR was marked ready for review, oldest first. PRs that were never drafts use their creation time.
-- **Awaiting my reply**: unresolved review threads you commented on, where someone else has the last word. There's one link per thread.
+- **Awaiting my reply**: unresolved review threads you commented on where, since your last comment, the PR's author has replied or someone has @-mentioned you. Replies from anyone else don't count, so those PRs stay in **Participating**. There's one link per thread.
 - **Participating**: other people's open PRs that you've commented on, been mentioned in or been assigned to, and that aren't in the sections above, most recently updated first.
 - **My open PRs**: your own open, non-draft PRs, most recently updated first.
 

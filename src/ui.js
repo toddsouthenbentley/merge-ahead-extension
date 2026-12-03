@@ -240,7 +240,7 @@ function dashboardView({ dashboard }) {
     ),
     section(
       "awaitingReply",
-      "Unresolved threads you commented on where someone else has the last word",
+      "Unresolved threads you commented on where, since your last comment, the PR author replied or someone mentioned you",
       dashboard.awaitingReply.map((pr) =>
         prItem(
           pr,

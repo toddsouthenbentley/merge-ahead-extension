@@ -62,7 +62,7 @@ const INVOLVED_FIELDS = `${PR_FIELDS}
   reviewThreads(first: 100) {
     nodes {
       isResolved path line originalLine
-      comments(last: 100) { nodes { author { login } url createdAt } }
+      comments(last: 100) { nodes { author { login } url createdAt body } }
     }
   }`;
 
@@ -199,21 +199,33 @@ function toPullRequest(node, login) {
 }
 
 /**
- * Unresolved threads the user commented on, where someone else has the last word.
+ * Unresolved threads the user commented on, where since the user's last comment the PR author has replied
+ * or someone has @-mentioned the user. Replies from other people alone don't count.
  * @param {any} node
  * @param {string} login
  * @returns {Thread[]}
  */
 function threadsAwaitingReply(node, login) {
   const me = login.toLowerCase();
+  const prAuthor = node.author?.login?.toLowerCase();
+  const escaped = login.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mention = new RegExp(`(?<![\\w@/-])@${escaped}(?![\\w-])`, "i");
   /** @param {any} comment */
   const isMine = (comment) => comment.author?.login?.toLowerCase() === me;
+  /** @param {any} comment */
+  const awaitsMe = (comment) =>
+    (prAuthor !== undefined && comment.author?.login?.toLowerCase() === prAuthor) || mention.test(comment.body ?? "");
   return node.reviewThreads.nodes
     .filter((/** @type {any} */ thread) => !thread.isResolved)
-    .map((/** @type {any} */ thread) => ({ thread, comments: thread.comments.nodes }))
-    .filter((/** @type {{ comments: any[] }} */ { comments }) => comments.some(isMine) && !isMine(comments.at(-1)))
-    .map((/** @type {{ thread: any, comments: any[] }} */ { thread, comments }) => {
-      const last = comments.at(-1);
+    .map((/** @type {any} */ thread) => {
+      /** @type {any[]} */
+      const comments = thread.comments.nodes;
+      const lastMine = comments.findLastIndex(isMine);
+      return { thread, waiting: lastMine === -1 ? [] : comments.slice(lastMine + 1).filter(awaitsMe) };
+    })
+    .filter((/** @type {{ waiting: any[] }} */ { waiting }) => waiting.length > 0)
+    .map((/** @type {{ thread: any, waiting: any[] }} */ { thread, waiting }) => {
+      const last = waiting.at(-1);
       return {
         path: thread.path,
         line: thread.line ?? thread.originalLine ?? null,
